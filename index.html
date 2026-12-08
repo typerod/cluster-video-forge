@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cluster Video Forge — 1920×932 H.264 Instrument Cluster Encoder</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0d12'/%3E%3Cpolygon points='12,4 20,4 13,28 5,28' fill='%23cc0000'/%3E%3Cpolygon points='22,4 26,4 19,28 15,28' fill='%23ff2b2b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="stripe"></span>
+        <span class="stripe thin"></span>
+      </div>
+      <div>
+        <h1>CLUSTER VIDEO FORGE</h1>
+        <p class="subtitle">Universal In-Browser H.264 Bitstream Encoder &amp; Validator · OEM Spec <code>1920×932 @ 60fps Main@L4.2</code></p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="engineBadge" class="engine-badge idle" title="FFmpeg.wasm loads on demand and runs 100% locally in your browser">
+        <span class="dot"></span>
+        <span id="engineBadgeText">FFmpeg.wasm Standby (100% Local)</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT COLUMN: DROPZONE, PREVIEW & ENCODE SETTINGS -->
+    <section class="panel left-col">
+      <!-- Upload / Dropzone -->
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop video file or click to browse">
+        <input id="fileInput" type="file" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.gif" hidden />
+        <div class="dropzone-empty" id="dropzoneEmpty">
+          <div class="drop-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="drop-title">Drop your video file here or <span class="accent-link">browse</span></div>
+          <div class="drop-hint">Supports MP4, MOV, WebM, MKV, GIF · Runs 100% locally in your browser (never uploaded to a server)</div>
+        </div>
+        <div class="dropzone-loaded hidden" id="dropzoneLoaded">
+          <div class="file-meta">
+            <div class="file-name" id="loadedFileName">video.mp4</div>
+            <div class="file-sub" id="loadedFileSub">—</div>
+          </div>
+          <button type="button" id="changeFileBtn" class="btn btn-ghost btn-sm">Change Video</button>
+        </div>
+      </div>
+
+      <!-- 1920x932 Cluster Viewport Preview -->
+      <div class="card preview-card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>Cluster Viewport Preview</span>
+            <span class="pill">1920 × 932 (2.06:1)</span>
+          </div>
+          <div class="preview-toggles">
+            <div class="segmented sm hidden" id="previewSourceTabs">
+              <button type="button" class="seg-btn active" data-preview="input">Input</button>
+              <button type="button" class="seg-btn" data-preview="output">Encoded Output</button>
+            </div>
+            <label class="toggle-chip" title="Show full source frame with draggable 1920×932 crop box">
+              <input type="checkbox" id="cropGuideToggle" checked />
+              <span>Crop Guide</span>
+            </label>
+            <label class="toggle-chip" title="Overlay an approximate curved instrument cluster hood silhouette">
+              <input type="checkbox" id="hoodMaskToggle" checked />
+              <span>Cluster Mask</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="preview-stage" id="previewStage">
+          <div class="cluster-viewport" id="clusterViewport">
+            <div class="viewport-placeholder" id="viewportPlaceholder">
+              <span>Load a video to preview framing on the 1920×932 display</span>
+            </div>
+            <video id="previewVideo" class="preview-video hidden fit-cover" playsinline muted loop controls></video>
+            <div id="hoodMask" class="hood-mask" aria-hidden="true"></div>
+            <div class="viewport-hud">
+              <span id="hudRes">1920×932</span>
+              <span id="hudMode">CROP TO FILL</span>
+              <span id="hudDur">3.00s · 180f</span>
+            </div>
+          </div>
+
+          <div class="crop-guide-panel hidden" id="cropGuidePanel">
+            <div class="crop-guide-top">
+              <span class="crop-guide-title">Full Frame Crop Window</span>
+              <span class="crop-guide-pct mono" id="cropGuidePct">50%</span>
+            </div>
+            <div class="crop-guide-canvas-wrap" id="cropGuideWrap" title="Drag up or down to position the 1920×932 crop window">
+              <canvas id="cropGuideCanvas"></canvas>
+            </div>
+            <div class="crop-guide-hint" id="cropGuideHint">Drag red box ↑↓ or use slider</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export & Encoding Settings -->
+      <div class="card settings-card">
+        <div class="card-header">
+          <div class="card-title">Cluster Encoding Settings</div>
+          <div class="slot-selector">
+            <span class="field-inline-label">Output Name:</span>
+            <div class="segmented sm" id="slotTabs">
+              <button type="button" class="seg-btn active" data-slot="boot.mp4">boot.mp4</button>
+              <button type="button" class="seg-btn" data-slot="shutdown.mp4">shutdown.mp4</button>
+              <button type="button" class="seg-btn" data-slot="custom">Custom</button>
+            </div>
+            <input type="text" id="customNameInput" class="input-sm hidden" value="custom_boot.mp4" placeholder="filename.mp4" />
+          </div>
+        </div>
+
+        <!-- Preset Cards -->
+        <div class="field-group">
+          <label class="field-label">Bitrate &amp; VPU Safety Preset <span class="muted">(All presets lock Main@L4.2 · yuv420p · 0 B-frames · refs=2 · weightp=0 · no audio · faststart)</span></label>
+          <div class="preset-grid" id="presetGrid">
+            <button type="button" class="preset-card active" data-preset="cluster-safe">
+              <div class="preset-top">
+                <span class="preset-name">Cluster Safe</span>
+                <span class="badge badge-pass">Recommended</span>
+              </div>
+              <div class="preset-specs">2.8M avg · 6M max · GOP 60</div>
+              <div class="preset-desc">Tighter VBV prevents neon-green VPU overflow on dense/glowing animations.</div>
+            </button>
+
+            <button type="button" class="preset-card" data-preset="oem-exact">
+              <div class="preset-top">
+                <span class="preset-name">OEM Carbon Copy</span>
+                <span class="badge badge-neutral">Exact Spec</span>
+              </div>
+              <div class="preset-specs">2.8M avg · 15M max · 22.5M buf</div>
+              <div class="preset-desc">Matches original Honda boot.mp4 / shutdown.mp4 HRD ceiling verbatim.</div>
+            </button>
+
+            <button type="button" class="preset-card" data-preset="ultra-safe">
+              <div class="preset-top">
+                <span class="preset-name">Ultra-Safe Fallback</span>
+                <span class="badge badge-warn">Strict VPU</span>
+              </div>
+              <div class="preset-specs">2.0M avg · 4M max · GOP 30</div>
+              <div class="preset-desc">Lowest burst pressure + 0.5s IDR cadence for very complex particle clips.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Framing & Speed Mode Row -->
+        <div class="two-col-fields">
+          <div class="field-group">
+            <label class="field-label">1920×932 Framing</label>
+            <div class="segmented" id="fitModeTabs">
+              <button type="button" class="seg-btn active" data-fit="cover">Crop to Fill</button>
+              <button type="button" class="seg-btn" data-fit="contain">Fit + Black Bars</button>
+              <button type="button" class="seg-btn" data-fit="stretch">Stretch</button>
+            </div>
+            <div id="cropPanRow" class="pan-row">
+              <span class="pan-label">Crop Vertical Position: <strong id="cropPanVal">Center (50%)</strong></span>
+              <input type="range" id="cropPanSlider" min="0" max="100" step="1" value="50" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Playback Speed &amp; Output Length</label>
+            <div class="segmented" id="durationModeTabs">
+              <button type="button" class="seg-btn active" data-dur="keep">1× Normal</button>
+              <button type="button" class="seg-btn" data-dur="speed-mult">3× Speed</button>
+              <button type="button" class="seg-btn" data-dur="speed-fit">Fit → 3s</button>
+            </div>
+            <div id="speedMultBar" class="pan-row hidden">
+              <span class="pan-label">Speed Multiplier:</span>
+              <div class="segmented sm" id="speedMultPills">
+                <button type="button" class="seg-btn" data-speed="1.5">1.5×</button>
+                <button type="button" class="seg-btn" data-speed="2">2×</button>
+                <button type="button" class="seg-btn active" data-speed="3">3×</button>
+                <button type="button" class="seg-btn" data-speed="4">4×</button>
+                <button type="button" class="seg-btn" data-speed="5">5×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clip Section Range (Start -> End) -->
+        <div class="clip-range-box" id="clipRangeBox">
+          <div class="clip-range-header">
+            <div class="clip-range-title">
+              <span>Clip Section:</span>
+              <strong id="clipRangeSummary" class="mono">0.00s → 3.00s (3.00s source → 3.00s output)</strong>
+            </div>
+            <div class="clip-quick-btns" id="clipQuickBtns">
+              <span class="muted" style="font-size:11px">Length from Start:</span>
+              <button type="button" class="btn btn-ghost btn-xs" data-len="3">3s</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-len="10">10s</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-len="15">15s</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-len="20">20s</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-len="full">Full</button>
+            </div>
+          </div>
+
+          <div class="range-bar-track" aria-hidden="true">
+            <div id="rangeBarFill" class="range-bar-fill"></div>
+          </div>
+
+          <div class="clip-sliders-grid">
+            <div class="clip-slider-col">
+              <div class="trim-row">
+                <label for="clipStartSlider">Start (In): <strong id="clipStartVal" class="mono">0.00s</strong></label>
+                <button type="button" id="setInNowBtn" class="btn btn-ghost btn-xs" title="Set Start to current video preview timestamp">Set to Preview</button>
+              </div>
+              <input type="range" id="clipStartSlider" min="0" max="3" step="0.05" value="0" />
+            </div>
+
+            <div class="clip-slider-col">
+              <div class="trim-row">
+                <label for="clipEndSlider">End (Out): <strong id="clipEndVal" class="mono">3.00s</strong></label>
+                <button type="button" id="setOutNowBtn" class="btn btn-ghost btn-xs" title="Set End to current video preview timestamp">Set to Preview</button>
+              </div>
+              <input type="range" id="clipEndSlider" min="0" max="3" step="0.05" value="3" />
+            </div>
+          </div>
+
+          <div class="clip-range-footer">
+            <div class="clip-preview-actions">
+              <button type="button" id="playSectionBtn" class="btn btn-ghost btn-xs">Preview Section</button>
+              <label class="toggle-chip" style="font-size:11px">
+                <input type="checkbox" id="loopSectionToggle" checked />
+                <span>Loop Selected Section</span>
+              </label>
+            </div>
+            <span id="clipSweetSpotNote" class="clip-note"></span>
+          </div>
+        </div>
+
+        <!-- Advanced Collapsible -->
+        <details class="advanced-details">
+          <summary>Advanced Bitstream Overrides &amp; CLI Command</summary>
+          <div class="advanced-grid">
+            <label class="adv-field">
+              <span>Frame Rate</span>
+              <select id="advFps">
+                <option value="60" selected>60 fps (OEM Exact)</option>
+                <option value="30">30 fps (Half Bandwidth)</option>
+              </select>
+            </label>
+            <label class="adv-field">
+              <span>Target Bitrate (kbps)</span>
+              <input type="number" id="advTargetKbps" min="500" max="12000" step="100" value="2800" />
+            </label>
+            <label class="adv-field">
+              <span>VBV Maxrate (kbps)</span>
+              <input type="number" id="advMaxKbps" min="1000" max="15000" step="200" value="6000" />
+            </label>
+            <label class="adv-field">
+              <span>VBV Bufsize (kbits)</span>
+              <input type="number" id="advBufKbits" min="1000" max="22496" step="200" value="6000" />
+            </label>
+            <label class="adv-field">
+              <span>Keyframe GOP (frames)</span>
+              <select id="advGop">
+                <option value="60" selected>60 (1.0s — OEM)</option>
+                <option value="30">30 (0.5s — Extra Resilient)</option>
+                <option value="15">15 (0.25s — Max Resilience)</option>
+              </select>
+            </label>
+            <label class="adv-field">
+              <span>Target Duration (sec)</span>
+              <input type="number" id="advTargetDur" min="1" max="15" step="0.5" value="3.0" />
+            </label>
+            <label class="adv-field">
+              <span>x264 Speed</span>
+              <select id="advSpeed">
+                <option value="veryfast" selected>veryfast (Fastest in Browser)</option>
+                <option value="fast">fast (Balanced)</option>
+                <option value="medium">medium (Best Compression)</option>
+              </select>
+            </label>
+          </div>
+          <div class="cli-box">
+            <div class="cli-header">
+              <span>Equivalent Desktop FFmpeg Command</span>
+              <button type="button" id="copyCliBtn" class="btn btn-ghost btn-xs">Copy CLI</button>
+            </div>
+            <pre id="cliPreview"></pre>
+          </div>
+        </details>
+
+        <!-- Action & Progress -->
+        <div class="action-bar">
+          <button type="button" id="encodeBtn" class="btn btn-primary" disabled>
+            <span id="encodeBtnLabel">Encode for Cluster (boot.mp4)</span>
+          </button>
+          <button type="button" id="cancelBtn" class="btn btn-ghost hidden">Cancel</button>
+          <button type="button" id="downloadBtn" class="btn btn-success hidden">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="downloadBtnLabel">Download boot.mp4</span>
+          </button>
+        </div>
+
+        <div id="progressWrap" class="progress-wrap hidden">
+          <div class="progress-meta">
+            <span id="progressStatus">Preparing…</span>
+            <span id="progressPct" class="mono">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: BITSTREAM DIAGNOSTIC INSPECTOR & LOGS -->
+    <section class="panel right-col">
+      <div class="card inspector-card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>H.264 Bitstream &amp; MP4 Inspector</span>
+          </div>
+          <div class="segmented sm" id="auditViewTabs">
+            <button type="button" class="seg-btn active" data-audit="input">Input Audit</button>
+            <button type="button" class="seg-btn" data-audit="output" disabled id="outputAuditTab">Output Verified</button>
+          </div>
+        </div>
+
+        <div id="inspectorEmpty" class="inspector-empty">
+          <div class="spec-summary-box">
+            <h3>OEM Cluster Reference Spec (Verified from <code>boot.mp4</code> &amp; <code>shutdown.mp4</code>)</h3>
+            <p class="muted">Drop any MP4 to instantly scan its H.264 SPS, PPS, VUI/HRD, B-frames, reference count, GOP, and burst bitrate — even before encoding.</p>
+            <ul class="ref-list">
+              <li><span>Resolution</span><code>1920 × 932</code> (coded <code>1920×944</code>, crop bottom <code>12px</code>)</li>
+              <li><span>Codec &amp; Profile</span><code>H.264 (avc1) · Main @ L4.2</code> (no 8×8 DCT)</li>
+              <li><span>Pixel Format</span><code>8-bit yuv420p</code> · Limited/TV range · Progressive</li>
+              <li><span>Frame Structure</span><code>0 B-frames</code> (I + P only) · <code>refs ≤ 2</code> · <code>weightp=0</code> · <code>1 slice</code></li>
+              <li><span>Timing &amp; GOP</span><code>60.000 fps CFR</code> · <code>3.00s (180f)</code> · <code>GOP 60</code> · timescale <code>60000</code></li>
+              <li><span>Bitrate &amp; Audio</span><code>~2.8 Mbps avg</code> (VBV capped) · <code>NO audio</code> · <code>mp42 + faststart</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="inspectorContent" class="inspector-content hidden">
+          <div id="verdictBanner" class="verdict-banner">
+            <div class="verdict-left">
+              <div id="verdictTitle" class="verdict-title">—</div>
+              <div id="verdictSub" class="verdict-sub">—</div>
+            </div>
+            <div id="verdictScore" class="verdict-score mono">0/10</div>
+          </div>
+
+          <div id="quickStats" class="quick-stats"></div>
+
+          <div class="checks-list" id="checksList"></div>
+        </div>
+      </div>
+
+      <!-- Encoder Console Log -->
+      <details class="card log-card" id="logDetails">
+        <summary class="card-header log-summary">
+          <span class="card-title">Encoder Log</span>
+          <span class="muted mono" id="logLineCount">0 lines</span>
+        </summary>
+        <pre id="consoleLog" class="console-log"></pre>
+      </details>
+    </section>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
