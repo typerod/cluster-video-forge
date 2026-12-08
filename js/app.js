@@ -357,15 +357,18 @@ function syncUI() {
     : (state.durationMode === 'speed-fit' ? ` → Fit ${state.targetDuration.toFixed(1)}s` : '');
   clipRangeSummary.textContent = `${formatTime(state.clipStart)} → ${formatTime(state.clipEnd)} (${sectionDur.toFixed(2)}s src${speedTag} → ${effDur.toFixed(2)}s / ${effFrames}f)`;
 
-  // Sweet-spot guidance note
-  if (effDur <= 20.5) {
+  // Sweet-spot guidance note (3s OEM · 8–9s typical cutoff · 13s GTA6 max benchmark)
+  if (effDur <= 9.2) {
     clipSweetSpotNote.className = 'clip-note ok';
     clipSweetSpotNote.textContent = effDur <= 3.1
       ? 'OEM 3s length — ultra-fast encode.'
-      : `In the 15–20s sweet spot (${effFrames.toLocaleString()} frames).`;
+      : `Safe under ~9s cluster boot cutoff (${effFrames.toLocaleString()}f).`;
+  } else if (effDur <= 13.5) {
+    clipSweetSpotNote.className = 'clip-note ok';
+    clipSweetSpotNote.textContent = `In 13s extended sweet spot (${effFrames.toLocaleString()}f — test at 30fps if cluster cuts off at ~9s).`;
   } else {
     clipSweetSpotNote.className = 'clip-note warn';
-    clipSweetSpotNote.textContent = `Long output (${effDur.toFixed(1)}s / ${effFrames.toLocaleString()}f) — trim to 15–20s or use 3× Speed for faster WASM encoding.`;
+    clipSweetSpotNote.textContent = `Over 13s (${effDur.toFixed(1)}s / ${effFrames.toLocaleString()}f) — most clusters cut off at ~8–13s; trim to 9s–13s or use 3× Speed.`;
   }
 
   // Live Output Estimate Strip (Length, Frames, Est. Size, Est. Encode Time)
@@ -378,7 +381,7 @@ function syncUI() {
   } else {
     estOutLenSub.textContent = `${sectionDur.toFixed(1)}s fit @ ${speedRatioNow.toFixed(1)}×`;
   }
-  estLenTile.className = `est-tile ${effDur <= 20.5 ? 'ok' : 'warn'}`;
+  estLenTile.className = `est-tile ${effDur <= 13.5 ? 'ok' : 'warn'}`;
 
   estOutFrames.textContent = `${effFrames.toLocaleString()}f`;
   estOutFps.textContent = `${state.fps} fps CFR · GOP ${state.gop}`;
@@ -541,7 +544,7 @@ async function handleFileSelect(file) {
     state.inputDuration = audit.video?.durationSec || audit.movieDurationSec;
   }
   state.clipStart = 0;
-  state.clipEnd = state.inputDuration > 20 ? 15.0 : state.inputDuration;
+  state.clipEnd = state.inputDuration > 13 ? 13.0 : state.inputDuration;
   setAuditView('input');
 
   dropzone.classList.add('loaded');
@@ -560,8 +563,8 @@ async function handleFileSelect(file) {
     loadedFileSub.textContent = `${formatBytes(file.size)} · ${state.inputWidth}×${state.inputHeight} · ${state.inputDuration.toFixed(2)}s`;
 
     state.clipStart = 0;
-    // Smart default: if > 20s, default selection to the 15s sweet spot (user can drag Start/End or click Full anytime!)
-    state.clipEnd = state.inputDuration > 20 ? 15.0 : state.inputDuration;
+    // Smart default: if > 13s, default selection to the 13s GTA6 sweet spot (user can click 8s/9s/Full anytime!)
+    state.clipEnd = state.inputDuration > 13 ? 13.0 : state.inputDuration;
     syncUI();
   };
 
@@ -569,7 +572,7 @@ async function handleFileSelect(file) {
     if (state.previewSource !== 'input') return;
     state.inputDuration = audit.video?.durationSec || audit.movieDurationSec || 3.0;
     state.clipStart = 0;
-    state.clipEnd = state.inputDuration > 20 ? 15.0 : state.inputDuration;
+    state.clipEnd = state.inputDuration > 13 ? 13.0 : state.inputDuration;
     loadedFileSub.textContent = `${formatBytes(file.size)} · Preview unavailable in browser, ready for FFmpeg transcode`;
     syncUI();
   };
@@ -995,7 +998,7 @@ setInNowBtn.addEventListener('click', () => {
   const t = Math.max(0, Math.min(previewVideo.currentTime || 0, Math.max(0, state.inputDuration - 0.1)));
   state.clipStart = t;
   if (state.clipEnd <= state.clipStart + 0.1) {
-    state.clipEnd = Math.min(state.inputDuration, state.clipStart + 15.0);
+    state.clipEnd = Math.min(state.inputDuration, state.clipStart + 13.0);
   }
   syncUI();
 });
