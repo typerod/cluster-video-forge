@@ -701,17 +701,24 @@ function evaluateCompliance(report) {
 
   // 6. Frame Rate & CFR
   const fps = v.fps;
+  const fixedVui = v.sps?.vui?.fixedFrameRate;
   const fpsExact60 = fps && Math.abs(fps - 60) < 0.05 && v.isCFR;
-  const fps30 = fps && Math.abs(fps - 30) < 0.05 && v.isCFR;
+  const fpsSmooth = fps && (Math.abs(fps - 30) < 0.05 || Math.abs(fps - 24) < 0.05) && v.isCFR;
   checks.push({
     id: 'fps',
     label: 'Frame Rate',
-    actual: fps ? `${fps.toFixed(3)} fps (${v.isCFR ? 'CFR' : 'VFR'})` : 'Unknown',
-    expected: '60.000 fps CFR',
-    status: fpsExact60 ? 'pass' : (fps30 ? 'warn' : 'fail'),
-    detail: fpsExact60
-      ? 'Exact 60 fps constant frame rate.'
-      : (!v.isCFR ? 'Variable frame rate (VFR) causes stutter or decoder desync.' : 'OEM files are 60.000 fps CFR.'),
+    actual: fps
+      ? `${fps.toFixed(3)} fps (${v.isCFR ? 'CFR' : 'VFR'}${fixedVui === false ? ', VUI fixed=0' : ''})`
+      : 'Unknown',
+    expected: '60 / 30 / 24 fps CFR (VUI fixed=1)',
+    status: (fpsExact60 && fixedVui !== false) ? 'pass' : ((fpsExact60 || fpsSmooth) ? 'warn' : 'fail'),
+    detail: (fpsExact60 && fixedVui !== false)
+      ? 'Exact 60 fps constant frame rate with VUI fixed_frame_rate_flag=1.'
+      : (!v.isCFR
+        ? 'Variable frame rate (VFR) causes stutter or decoder desync.'
+        : (fixedVui === false
+          ? 'SPS VUI fixed_frame_rate_flag=0 — some cluster players mis-pace playback.'
+          : `${Math.round(fps)} fps CFR — lower decode load for busy full-screen graphics (OEM is 60 fps).`)),
   });
 
   // 7. Duration & GOP

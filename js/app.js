@@ -1043,7 +1043,13 @@ playSectionBtn.addEventListener('click', () => {
 });
 
 // Advanced overrides
-advFps.addEventListener('change', () => { state.fps = Number(advFps.value); syncUI(); });
+advFps.addEventListener('change', () => {
+  state.fps = Number(advFps.value);
+  // Keep GOP matched to ~1.0s cadence when switching FPS
+  state.gop = state.fps;
+  advGop.value = String(state.gop);
+  syncUI();
+});
 advTargetKbps.addEventListener('input', () => { state.targetKbps = Math.max(500, Number(advTargetKbps.value) || 2800); syncUI(); });
 advMaxKbps.addEventListener('input', () => { state.maxKbps = Math.max(1000, Number(advMaxKbps.value) || 6000); syncUI(); });
 advBufKbits.addEventListener('input', () => { state.bufKbits = Math.max(1000, Number(advBufKbits.value) || 6000); syncUI(); });

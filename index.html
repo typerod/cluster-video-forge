@@ -127,8 +127,8 @@
                 <span class="preset-name">Cluster Safe</span>
                 <span class="badge badge-pass">Recommended</span>
               </div>
-              <div class="preset-specs">2.8M avg · 6M max · GOP 60</div>
-              <div class="preset-desc">Tighter VBV prevents neon-green VPU overflow on dense/glowing animations.</div>
+              <div class="preset-specs">60fps · 2.8M avg · 3M buf</div>
+              <div class="preset-desc">OEM Main@L4.2 + tight VBV buffer keeps keyframes under ~35 KB to prevent glitches.</div>
             </button>
 
             <button type="button" class="preset-card" data-preset="oem-exact">
@@ -136,17 +136,17 @@
                 <span class="preset-name">OEM Carbon Copy</span>
                 <span class="badge badge-neutral">Exact Spec</span>
               </div>
-              <div class="preset-specs">2.8M avg · 15M max · 22.5M buf</div>
+              <div class="preset-specs">60fps · 2.8M avg · 15M max</div>
               <div class="preset-desc">Matches original Honda boot.mp4 / shutdown.mp4 HRD ceiling verbatim.</div>
             </button>
 
             <button type="button" class="preset-card" data-preset="ultra-safe">
               <div class="preset-top">
-                <span class="preset-name">Ultra-Safe Fallback</span>
-                <span class="badge badge-warn">Strict VPU</span>
+                <span class="preset-name">Anti-Choppy (30fps)</span>
+                <span class="badge badge-warn">Smooth Fix</span>
               </div>
-              <div class="preset-specs">2.0M avg · 4M max · GOP 30</div>
-              <div class="preset-desc">Lowest burst pressure + 0.5s IDR cadence for very complex particle clips.</div>
+              <div class="preset-specs">30fps · 2.0M avg · 2M buf</div>
+              <div class="preset-desc">Halves cluster decode load for full-screen glowing/particle intros that stutter at 60fps.</div>
             </button>
           </div>
         </div>
@@ -249,7 +249,8 @@
               <span>Frame Rate</span>
               <select id="advFps">
                 <option value="60" selected>60 fps (OEM Exact)</option>
-                <option value="30">30 fps (Half Bandwidth)</option>
+                <option value="30">30 fps (Smooth / Half Load)</option>
+                <option value="24">24 fps (Native Film / Lowest Load)</option>
               </select>
             </label>
             <label class="adv-field">
@@ -267,9 +268,10 @@
             <label class="adv-field">
               <span>Keyframe GOP (frames)</span>
               <select id="advGop">
-                <option value="60" selected>60 (1.0s — OEM)</option>
-                <option value="30">30 (0.5s — Extra Resilient)</option>
-                <option value="15">15 (0.25s — Max Resilience)</option>
+                <option value="60" selected>60 (1.0s @ 60fps — OEM)</option>
+                <option value="30">30 (1.0s @ 30fps / 0.5s @ 60fps)</option>
+                <option value="24">24 (1.0s @ 24fps)</option>
+                <option value="15">15 (Max Resilience)</option>
               </select>
             </label>
             <label class="adv-field">
