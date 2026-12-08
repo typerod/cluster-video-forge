@@ -865,6 +865,65 @@ code, pre, .mono {
   word-break: break-all;
 }
 
+/* OUTPUT ESTIMATE STRIP */
+.estimate-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 680px) {
+  .estimate-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.est-tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+}
+
+.est-tile.highlight {
+  border-color: rgba(204, 0, 0, 0.45);
+  background: linear-gradient(180deg, rgba(204, 0, 0, 0.1) 0%, var(--bg) 100%);
+}
+
+.est-tile.ok {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, var(--bg) 100%);
+}
+
+.est-tile.warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.1) 0%, var(--bg) 100%);
+}
+
+.est-k {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.est-v {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 2px;
+}
+
+.est-tile.ok .est-v { color: #34d399; }
+.est-tile.warn .est-v { color: #fbbf24; }
+
+.est-sub {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
 /* BUTTONS */
 .action-bar {
   display: flex;

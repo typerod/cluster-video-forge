@@ -294,6 +294,30 @@
           </div>
         </details>
 
+        <!-- Live Output Estimate Bar -->
+        <div class="estimate-strip" id="estimateStrip">
+          <div class="est-tile highlight" id="estLenTile">
+            <div class="est-k">Final Video Length</div>
+            <div class="est-v mono" id="estOutLen">3.00s</div>
+            <div class="est-sub" id="estOutLenSub">1× normal speed</div>
+          </div>
+          <div class="est-tile">
+            <div class="est-k">Output Frames</div>
+            <div class="est-v mono" id="estOutFrames">180f</div>
+            <div class="est-sub" id="estOutFps">60 fps CFR</div>
+          </div>
+          <div class="est-tile">
+            <div class="est-k">Est. File Size</div>
+            <div class="est-v mono" id="estOutSize">~1.1 MB</div>
+            <div class="est-sub" id="estOutBr">2.8 Mbps target</div>
+          </div>
+          <div class="est-tile" id="estEtaTile">
+            <div class="est-k">Est. Encode Time</div>
+            <div class="est-v mono" id="estEncodeEta">~5–8s</div>
+            <div class="est-sub" id="estEncodeSub">in-browser WASM</div>
+          </div>
+        </div>
+
         <!-- Action & Progress -->
         <div class="action-bar">
           <button type="button" id="encodeBtn" class="btn btn-primary" disabled>

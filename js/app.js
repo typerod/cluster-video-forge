@@ -107,6 +107,16 @@ const encodeBtnLabel = $('encodeBtnLabel');
 const cancelBtn = $('cancelBtn');
 const downloadBtn = $('downloadBtn');
 const downloadBtnLabel = $('downloadBtnLabel');
+const estLenTile = $('estLenTile');
+const estOutLen = $('estOutLen');
+const estOutLenSub = $('estOutLenSub');
+const estOutFrames = $('estOutFrames');
+const estOutFps = $('estOutFps');
+const estOutSize = $('estOutSize');
+const estOutBr = $('estOutBr');
+const estEtaTile = $('estEtaTile');
+const estEncodeEta = $('estEncodeEta');
+const estEncodeSub = $('estEncodeSub');
 const progressWrap = $('progressWrap');
 const progressStatus = $('progressStatus');
 const progressPct = $('progressPct');
@@ -157,6 +167,40 @@ function getOutputFilename() {
 
 function getSelectedSectionDuration() {
   return Math.max(0.1, state.clipEnd - state.clipStart);
+}
+
+function formatDurationShort(sec) {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r > 0 ? `${m}m ${r}s` : `${m}m`;
+}
+
+function estimateEncodeSeconds() {
+  const sectionDur = getSelectedSectionDuration();
+  const effDur = getEffectiveOutputDuration();
+  const outFrames = Math.max(1, Math.round(effDur * state.fps));
+  const srcFps = state.inputFps > 0 ? state.inputFps : 30;
+  const srcFrames = Math.max(1, Math.round(sectionDur * srcFps));
+
+  // Source pixel load (4K ~ 6-8 MP takes ~3-4x longer to decode in single-threaded WASM than 1080p ~ 2 MP)
+  const srcMp = (state.inputWidth > 0 && state.inputHeight > 0)
+    ? (state.inputWidth * state.inputHeight) / 1e6
+    : 2.0;
+  const decodeFps = srcMp > 5.0 ? 32 : (srcMp > 2.5 ? 65 : 140);
+  const decodeSec = srcFrames / decodeFps;
+
+  // x264 single-threaded WASM encode speed by preset
+  const encodeFpsMap = { veryfast: 38, fast: 22, medium: 12 };
+  const encFps = encodeFpsMap[state.x264Preset] || 30;
+  const encodeSec = outFrames / encFps;
+
+  // Add slight overhead for scaling + faststart moov rewrite
+  const rawTotal = decodeSec + encodeSec + 0.8;
+  const low = Math.max(2, Math.round(rawTotal * 0.78));
+  const high = Math.max(low + 2, Math.round(rawTotal * 1.32));
+  return { low, high, mid: rawTotal, is4K: srcMp > 5.0 };
 }
 
 function getEffectiveOutputDuration() {
@@ -323,6 +367,30 @@ function syncUI() {
     clipSweetSpotNote.className = 'clip-note warn';
     clipSweetSpotNote.textContent = `Long output (${effDur.toFixed(1)}s / ${effFrames.toLocaleString()}f) — trim to 15–20s or use 3× Speed for faster WASM encoding.`;
   }
+
+  // Live Output Estimate Strip (Length, Frames, Est. Size, Est. Encode Time)
+  estOutLen.textContent = `${effDur.toFixed(2)}s`;
+  const speedRatioNow = getDesiredSpeedRatio();
+  if (state.durationMode === 'keep') {
+    estOutLenSub.textContent = `${sectionDur.toFixed(1)}s clip @ 1×`;
+  } else if (state.durationMode === 'speed-mult') {
+    estOutLenSub.textContent = `${sectionDur.toFixed(1)}s clip @ ${state.speedMultiplier}×`;
+  } else {
+    estOutLenSub.textContent = `${sectionDur.toFixed(1)}s fit @ ${speedRatioNow.toFixed(1)}×`;
+  }
+  estLenTile.className = `est-tile ${effDur <= 20.5 ? 'ok' : 'warn'}`;
+
+  estOutFrames.textContent = `${effFrames.toLocaleString()}f`;
+  estOutFps.textContent = `${state.fps} fps CFR · GOP ${state.gop}`;
+
+  const estBytes = (effDur * state.targetKbps * 1000) / 8;
+  estOutSize.textContent = `~${formatBytes(estBytes)}`;
+  estOutBr.textContent = `${(state.targetKbps / 1000).toFixed(1)}M avg · ${(state.maxKbps / 1000).toFixed(0)}M max`;
+
+  const eta = estimateEncodeSeconds();
+  estEncodeEta.textContent = `~${formatDurationShort(eta.low)}–${formatDurationShort(eta.high)}`;
+  estEncodeSub.textContent = `${eta.is4K ? '4K src · ' : ''}${state.x264Preset} preset`;
+  estEtaTile.className = `est-tile ${eta.mid > 60 ? 'warn' : ''}`;
 
   cliPreview.textContent = formatCLICommand(getCurrentEncodeOptions());
 }
