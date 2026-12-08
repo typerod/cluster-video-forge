@@ -89,6 +89,7 @@ const setInNowBtn = $('setInNowBtn');
 const setOutNowBtn = $('setOutNowBtn');
 const playSectionBtn = $('playSectionBtn');
 const loopSectionToggle = $('loopSectionToggle');
+const previewSpeedToggle = $('previewSpeedToggle');
 const clipSweetSpotNote = $('clipSweetSpotNote');
 
 const advFps = $('advFps');
@@ -163,6 +164,27 @@ function getEffectiveOutputDuration() {
   if (state.durationMode === 'speed-fit') return state.targetDuration;
   if (state.durationMode === 'speed-mult') return secDur / Math.max(0.25, state.speedMultiplier);
   return secDur;
+}
+
+function getDesiredSpeedRatio() {
+  if (state.durationMode === 'speed-mult') return Math.max(0.25, state.speedMultiplier);
+  if (state.durationMode === 'speed-fit') {
+    return getSelectedSectionDuration() / Math.max(0.1, state.targetDuration);
+  }
+  return 1.0;
+}
+
+function applyPreviewPlaybackRate() {
+  if (!state.inputFile) return;
+  let rate = 1.0;
+  if (state.previewSource === 'input' && previewSpeedToggle.checked) {
+    // Browsers reliably support playbackRate in [0.25, 16]
+    rate = Math.max(0.25, Math.min(16, getDesiredSpeedRatio()));
+  }
+  try {
+    previewVideo.defaultPlaybackRate = rate;
+    previewVideo.playbackRate = rate;
+  } catch (_) {}
 }
 
 function getCurrentEncodeOptions() {
@@ -260,8 +282,13 @@ function syncUI() {
 
   // HUD
   const fitLabels = { cover: 'CROP TO FILL', contain: 'FIT + BLACK BARS', stretch: 'STRETCH' };
+  const rawSpeed = getDesiredSpeedRatio();
+  const speedHudTag = (state.previewSource === 'input' && previewSpeedToggle.checked && Math.abs(rawSpeed - 1) > 0.02)
+    ? ` · ${rawSpeed > 16 ? '16× MAX' : `${rawSpeed.toFixed(rawSpeed % 1 === 0 ? 0 : 1)}×`} PREVIEW`
+    : '';
   hudRes.textContent = state.previewSource === 'output' ? 'OUTPUT · 1920×932' : '1920×932 PREVIEW';
-  hudMode.textContent = state.previewSource === 'output' ? 'CLUSTER READY' : fitLabels[state.fitMode];
+  hudMode.textContent = state.previewSource === 'output' ? 'CLUSTER READY' : `${fitLabels[state.fitMode]}${speedHudTag}`;
+  applyPreviewPlaybackRate();
 
   const sectionDur = getSelectedSectionDuration();
   const effDur = getEffectiveOutputDuration();
@@ -582,9 +609,15 @@ function startCropGuideLoop() {
   cropGuideRaf = requestAnimationFrame(tick);
 }
 
-previewVideo.addEventListener('play', startCropGuideLoop);
+previewVideo.addEventListener('play', () => {
+  applyPreviewPlaybackRate();
+  startCropGuideLoop();
+});
 previewVideo.addEventListener('seeked', renderCropGuideFrame);
-previewVideo.addEventListener('loadeddata', renderCropGuideFrame);
+previewVideo.addEventListener('loadeddata', () => {
+  applyPreviewPlaybackRate();
+  renderCropGuideFrame();
+});
 
 // Direct pointer drag on Crop Guide canvas to pan the 1920x932 box up/down
 cropGuideWrap.addEventListener('pointerdown', (e) => {
@@ -928,9 +961,12 @@ clipQuickBtns.addEventListener('click', (e) => {
   syncUI();
 });
 
+previewSpeedToggle.addEventListener('change', syncUI);
+
 playSectionBtn.addEventListener('click', () => {
   if (!state.inputFile) return;
   if (state.previewSource !== 'input') setPreviewSource('input');
+  applyPreviewPlaybackRate();
   previewVideo.currentTime = state.clipStart;
   previewVideo.play().catch(() => {});
 });
