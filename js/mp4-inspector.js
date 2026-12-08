@@ -633,7 +633,9 @@ function evaluateCompliance(report) {
   let profStatus = 'fail';
   let profDetail = '';
   if (!isAvc) {
-    profDetail = `Unsupported codec (${v.codec}). Cluster hardware decoder requires H.264 (avc1).`;
+    profDetail = v.codec === 'av01'
+      ? 'AV1 (av01) input detected — unsupported by cluster & FFmpeg.wasm directly, so Forge will automatically decode via your browser hardware AV1 decoder and re-encode to H.264 Main@L4.2.'
+      : `Unsupported codec (${v.codec}). Cluster hardware decoder requires H.264 (avc1).`;
   } else if (prof === 77 && lvl <= 42) {
     profStatus = 'pass';
     profDetail = 'Exact OEM Main Profile @ L4.2 match (no 8×8 DCT).';

@@ -749,69 +749,153 @@ async function runEncode() {
   }, 1000);
 
   try {
-    const outBytes = await encoder.transcode(
-      state.inputFile,
-      state.inputFile.name,
-      options,
-      {
-        onStatus: (msg, pct) => {
-          if (msg.startsWith('Reading encoded MP4')) {
-            phaseLabel = 'read';
-            progressFill.style.width = '99%';
-            progressPct.textContent = '99%';
+    const inputCodec = state.inputAudit?.video?.codec || '';
+    const useBrowserDecode = inputCodec === 'av01';
+    let sawAv1Error = false;
+    let outBytes;
+
+    const runBrowserBridge = async () => {
+      phaseLabel = 'decode';
+      const decStart = performance.now();
+      return encoder.transcodeViaBrowserDecode(
+        state.inputFile,
+        options,
+        {
+          onStatus: (msg, pct) => {
+            if (msg.startsWith('Reading encoded MP4')) {
+              phaseLabel = 'read';
+              progressFill.style.width = '99%';
+              progressPct.textContent = '99%';
+              progressStatus.textContent = msg;
+              return;
+            }
+            setEngineBadge('loading', pct >= 100 ? `Decoding AV1 (${encoder.sourceLabel})…` : msg);
             progressStatus.textContent = msg;
-            return;
-          }
-          setEngineBadge('loading', pct >= 100 ? `Encoding (${encoder.sourceLabel})…` : msg);
-          progressStatus.textContent = msg;
-          if (typeof pct === 'number') {
-            progressFill.style.width = `${pct}%`;
-            progressPct.textContent = `${pct}%`;
-          }
-          if (pct >= 100) {
-            phaseLabel = 'encode';
-            encodeStartMs = performance.now();
-            progressFill.style.width = '2%';
-            progressPct.textContent = '0%';
-            progressStatus.textContent = `Decoding & encoding frame 0 / ${expectedFrames}…`;
-          }
-        },
-        onLog: (line) => {
-          appendLog(line);
-
-          if (line.includes('moving the moov atom')) {
-            phaseLabel = 'faststart';
-            progressFill.style.width = '99%';
-            progressPct.textContent = '99%';
-            progressStatus.textContent = 'Finalizing MP4 faststart (moving moov atom)…';
-            return;
-          }
-
-          const fm = line.match(/frame=\s*(\d+)/);
-          if (fm) {
-            phaseLabel = 'encode';
-            const frame = parseInt(fm[1], 10);
-            if (frame >= lastFrameSeen) {
-              lastFrameSeen = frame;
-              if (frame > expectedFrames) expectedFrames = frame;
-              const pct = Math.min(98, Math.max(1, Math.round((frame / expectedFrames) * 100)));
-              const elapsedSec = (performance.now() - encodeStartMs) / 1000;
-              const fpsMatch = line.match(/fps=\s*([\d.]+)/);
-              const encFps = fpsMatch ? parseFloat(fpsMatch[1]) : (elapsedSec > 0.2 ? frame / elapsedSec : 0);
-              const remFrames = Math.max(0, expectedFrames - frame);
-              const eta = encFps > 0.1 && remFrames > 0
-                ? ` · ~${Math.max(1, Math.round(remFrames / encFps))}s left`
-                : '';
-              const fpsTag = encFps > 0 ? ` · ${encFps.toFixed(1)} fps` : '';
+            if (typeof pct === 'number' && pct < 100) {
               progressFill.style.width = `${pct}%`;
               progressPct.textContent = `${pct}%`;
-              progressStatus.textContent = `Encoding frame ${frame} / ${expectedFrames}${fpsTag}${eta}`;
             }
+          },
+          onDecodeFrame: (cur, tot) => {
+            phaseLabel = 'decode';
+            const pct = Math.min(55, Math.max(1, Math.round((cur / tot) * 55)));
+            const elapsed = (performance.now() - decStart) / 1000;
+            const decFps = elapsed > 0.2 ? cur / elapsed : 0;
+            const eta = decFps > 0.2 && cur < tot ? ` · ~${Math.max(1, Math.round((tot - cur) / decFps))}s` : '';
+            progressFill.style.width = `${pct}%`;
+            progressPct.textContent = `${pct}%`;
+            progressStatus.textContent = `Hardware-decoding AV1 frame ${cur} / ${tot}${eta}`;
+          },
+          onLog: (line) => {
+            appendLog(line);
+            if (line.includes('moving the moov atom')) {
+              phaseLabel = 'faststart';
+              progressFill.style.width = '99%';
+              progressPct.textContent = '99%';
+              progressStatus.textContent = 'Finalizing MP4 faststart (moving moov atom)…';
+              return;
+            }
+            const fm = line.match(/frame=\s*(\d+)/);
+            if (fm) {
+              phaseLabel = 'encode';
+              const frame = parseInt(fm[1], 10);
+              if (frame >= lastFrameSeen) {
+                lastFrameSeen = frame;
+                if (frame > expectedFrames) expectedFrames = frame;
+                const pct = Math.min(98, 55 + Math.round((frame / expectedFrames) * 43));
+                const fpsMatch = line.match(/fps=\s*([\d.]+)/);
+                const fpsTag = fpsMatch ? ` · ${parseFloat(fpsMatch[1]).toFixed(1)} fps` : '';
+                progressFill.style.width = `${pct}%`;
+                progressPct.textContent = `${pct}%`;
+                progressStatus.textContent = `Encoding H.264 frame ${frame} / ${expectedFrames}${fpsTag}`;
+              }
+            }
+          },
+          isCancelled: () => state.cancelRequested,
+        }
+      );
+    };
+
+    if (useBrowserDecode) {
+      outBytes = await runBrowserBridge();
+    } else {
+      try {
+        outBytes = await encoder.transcode(
+          state.inputFile,
+          state.inputFile.name,
+          options,
+          {
+            onStatus: (msg, pct) => {
+              if (msg.startsWith('Reading encoded MP4')) {
+                phaseLabel = 'read';
+                progressFill.style.width = '99%';
+                progressPct.textContent = '99%';
+                progressStatus.textContent = msg;
+                return;
+              }
+              setEngineBadge('loading', pct >= 100 ? `Encoding (${encoder.sourceLabel})…` : msg);
+              progressStatus.textContent = msg;
+              if (typeof pct === 'number') {
+                progressFill.style.width = `${pct}%`;
+                progressPct.textContent = `${pct}%`;
+              }
+              if (pct >= 100) {
+                phaseLabel = 'encode';
+                encodeStartMs = performance.now();
+                progressFill.style.width = '2%';
+                progressPct.textContent = '0%';
+                progressStatus.textContent = `Decoding & encoding frame 0 / ${expectedFrames}…`;
+              }
+            },
+            onLog: (line) => {
+              appendLog(line);
+              if (line.includes('hardware accelerated AV1') || line.includes('Video: av1')) {
+                sawAv1Error = true;
+              }
+
+              if (line.includes('moving the moov atom')) {
+                phaseLabel = 'faststart';
+                progressFill.style.width = '99%';
+                progressPct.textContent = '99%';
+                progressStatus.textContent = 'Finalizing MP4 faststart (moving moov atom)…';
+                return;
+              }
+
+              const fm = line.match(/frame=\s*(\d+)/);
+              if (fm) {
+                phaseLabel = 'encode';
+                const frame = parseInt(fm[1], 10);
+                if (frame >= lastFrameSeen) {
+                  lastFrameSeen = frame;
+                  if (frame > expectedFrames) expectedFrames = frame;
+                  const pct = Math.min(98, Math.max(1, Math.round((frame / expectedFrames) * 100)));
+                  const elapsedSec = (performance.now() - encodeStartMs) / 1000;
+                  const fpsMatch = line.match(/fps=\s*([\d.]+)/);
+                  const encFps = fpsMatch ? parseFloat(fpsMatch[1]) : (elapsedSec > 0.2 ? frame / elapsedSec : 0);
+                  const remFrames = Math.max(0, expectedFrames - frame);
+                  const eta = encFps > 0.1 && remFrames > 0
+                    ? ` · ~${Math.max(1, Math.round(remFrames / encFps))}s left`
+                    : '';
+                  const fpsTag = encFps > 0 ? ` · ${encFps.toFixed(1)} fps` : '';
+                  progressFill.style.width = `${pct}%`;
+                  progressPct.textContent = `${pct}%`;
+                  progressStatus.textContent = `Encoding frame ${frame} / ${expectedFrames}${fpsTag}${eta}`;
+                }
+              }
+            },
+            onProgress: () => {},
           }
-        },
-        onProgress: () => {},
+        );
+      } catch (firstErr) {
+        if (!state.cancelRequested && sawAv1Error) {
+          appendLog('[engine] Retrying automatically via browser hardware AV1 decoder…');
+          lastFrameSeen = 0;
+          outBytes = await runBrowserBridge();
+        } else {
+          throw firstErr;
+        }
       }
-    );
+    }
 
     progressStatus.textContent = 'Verifying H.264 bitstream & MP4 structure…';
     const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);

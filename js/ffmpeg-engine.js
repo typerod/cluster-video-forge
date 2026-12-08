@@ -181,6 +181,11 @@ export function buildFFmpegArgs(options) {
     args.push('-frames:v', String(exactFrames));
   }
 
+  args.push(...buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, outputName }));
+  return args;
+}
+
+function buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, outputName }) {
   const x264Params = [
     'nal-hrd=vbr',
     'force-cfr=1',
@@ -200,7 +205,7 @@ export function buildFFmpegArgs(options) {
     'colormatrix=undef',
   ].join(':');
 
-  args.push(
+  return [
     '-c:v', 'libx264',
     '-preset', x264Preset,
     '-profile:v', 'main',
@@ -220,10 +225,71 @@ export function buildFFmpegArgs(options) {
     '-brand', 'mp42',
     '-movflags', '+faststart',
     '-y',
-    outputName
-  );
+    outputName,
+  ];
+}
 
-  return args;
+function drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY) {
+  const dstW = 1920;
+  const dstH = 932;
+  const srcAR = vw / vh;
+  const dstAR = dstW / dstH;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, dstW, dstH);
+
+  if (fitMode === 'stretch') {
+    ctx.drawImage(video, 0, 0, vw, vh, 0, 0, dstW, dstH);
+  } else if (fitMode === 'contain') {
+    if (srcAR > dstAR) {
+      const dh = dstW / srcAR;
+      ctx.drawImage(video, 0, 0, vw, vh, 0, (dstH - dh) / 2, dstW, dh);
+    } else {
+      const dw = dstH * srcAR;
+      ctx.drawImage(video, 0, 0, vw, vh, (dstW - dw) / 2, 0, dw, dstH);
+    }
+  } else {
+    // cover with cropPanY
+    const panY = Math.max(0, Math.min(1, Number(cropPanY ?? 0.5)));
+    if (srcAR < dstAR) {
+      const sh = vw / dstAR;
+      const sy = (vh - sh) * panY;
+      ctx.drawImage(video, 0, sy, vw, sh, 0, 0, dstW, dstH);
+    } else {
+      const sw = vh * dstAR;
+      const sx = (vw - sw) / 2;
+      ctx.drawImage(video, sx, 0, sw, vh, 0, 0, dstW, dstH);
+    }
+  }
+}
+
+function seekVideoTo(video, targetSec) {
+  return new Promise((resolve) => {
+    const clamped = Math.max(0, Math.min(targetSec, Math.max(0, (video.duration || targetSec) - 0.005)));
+    if (Math.abs(video.currentTime - clamped) < 0.0015 && video.readyState >= 2) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      video.removeEventListener('seeked', done);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, 1500);
+    video.addEventListener('seeked', done, { once: true });
+    video.currentTime = clamped;
+  });
+}
+
+function canvasToJpegBytes(canvas, quality = 0.94) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) return reject(new Error('Failed to capture decoded frame from browser canvas'));
+      resolve(new Uint8Array(await blob.arrayBuffer()));
+    }, 'image/jpeg', quality);
+  });
 }
 
 export function formatCLICommand(options) {
@@ -325,6 +391,122 @@ export class ClusterEncoderEngine {
     }
 
     throw new Error(`Could not initialize FFmpeg.wasm engine: ${lastError?.message || lastError}`);
+  }
+
+  async transcodeViaBrowserDecode(file, options, { onStatus, onLog, onDecodeFrame, isCancelled } = {}) {
+    this.onLog = onLog || (() => {});
+    this.onProgress = () => {};
+    await this.ensureLoaded(onStatus || (() => {}));
+
+    const {
+      fitMode = 'cover',
+      cropPanY = 0.5,
+      durationMode = 'keep',
+      sourceDuration = 3.0,
+      clipStart = 0,
+      clipEnd = 0,
+      targetDuration = 3.0,
+      speedMultiplier = 3.0,
+      fps = 60,
+      targetKbps = 2800,
+      maxKbps = 5000,
+      bufKbits = 3000,
+      gop = 60,
+      x264Preset = 'veryfast',
+    } = options;
+
+    this.onLog('[engine] Using browser hardware video decoder bridge (AV1 / unsupported WASM input codec)');
+
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.src = url;
+
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error('Your browser cannot decode this video codec either. Try re-downloading as H.264/MP4.'));
+    });
+
+    const realDur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : sourceDuration;
+    const safeStart = Math.max(0, Number(clipStart) || 0);
+    const effectiveEnd = (clipEnd > safeStart + 0.05 && clipEnd < realDur - 0.02) ? clipEnd : realDur;
+    const clipDuration = Math.max(0.1, effectiveEnd - safeStart);
+
+    let speedRatio = 1.0;
+    let outDur = clipDuration;
+    if (durationMode === 'speed-fit') {
+      outDur = targetDuration;
+      speedRatio = clipDuration / Math.max(0.1, targetDuration);
+    } else if (durationMode === 'speed-mult') {
+      speedRatio = Math.max(0.25, speedMultiplier);
+      outDur = clipDuration / speedRatio;
+    }
+
+    const totalFrames = Math.max(1, Math.round(outDur * fps));
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1920;
+    canvas.height = 932;
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    const dir = 'hwframes';
+    const outFile = 'output.mp4';
+    const writtenFiles = [];
+
+    try {
+      try { await this.ffmpeg.createDir(dir); } catch (_) {}
+      try { await this.ffmpeg.deleteFile(outFile); } catch (_) {}
+
+      let lastSrcTimestamp = -1;
+      let lastJpeg = null;
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (isCancelled && isCancelled()) {
+          throw new Error('Cancelled');
+        }
+        const targetT = Math.min(realDur - 0.005, safeStart + (i / fps) * speedRatio);
+        // Reuse captured JPEG when target timestamp is within ~3ms of previous capture (fast when upsampling 30fps -> 60fps!)
+        if (!lastJpeg || Math.abs(targetT - lastSrcTimestamp) >= 0.003) {
+          await seekVideoTo(video, targetT);
+          drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY);
+          lastJpeg = await canvasToJpegBytes(canvas, 0.94);
+          lastSrcTimestamp = targetT;
+        }
+        const fname = `${dir}/f_${String(i + 1).padStart(5, '0')}.jpg`;
+        await this.ffmpeg.writeFile(fname, lastJpeg);
+        writtenFiles.push(fname);
+        if (onDecodeFrame) onDecodeFrame(i + 1, totalFrames);
+      }
+
+      const args = [
+        '-framerate', String(fps),
+        '-i', `${dir}/f_%05d.jpg`,
+        '-an',
+        '-vf', 'scale=1920:932:out_range=tv,setsar=1,format=yuv420p',
+        '-frames:v', String(totalFrames),
+        ...buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, outputName: outFile }),
+      ];
+
+      this.onLog(`> ffmpeg ${args.join(' ')}`);
+      const exitCode = await this.ffmpeg.exec(args);
+      if (exitCode !== 0) {
+        throw new Error(`FFmpeg exited with error code ${exitCode} during H.264 encode.`);
+      }
+      if (onStatus) onStatus('Reading encoded MP4 from encoder memory…', 99);
+      const outData = await this.ffmpeg.readFile(outFile);
+      return outData instanceof Uint8Array ? outData : new Uint8Array(outData);
+    } finally {
+      URL.revokeObjectURL(url);
+      video.src = '';
+      for (const f of writtenFiles) {
+        try { await this.ffmpeg.deleteFile(f); } catch (_) {}
+      }
+      try { await this.ffmpeg.deleteDir(dir); } catch (_) {}
+      try { await this.ffmpeg.deleteFile(outFile); } catch (_) {}
+    }
   }
 
   async transcode(fileOrBuffer, originalFileName, options, { onStatus, onLog, onProgress } = {}) {
