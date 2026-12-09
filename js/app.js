@@ -1,5 +1,6 @@
 import { inspectMP4 } from './mp4-inspector.js';
 import { ClusterEncoderEngine, PRESETS, formatCLICommand } from './ffmpeg-engine.js';
+import { APP_VERSION, APP_RELEASE_DATE, CHANGELOG } from './version.js';
 
 const encoder = new ClusterEncoderEngine();
 
@@ -1153,5 +1154,61 @@ encodeBtn.addEventListener('click', runEncode);
 cancelBtn.addEventListener('click', cancelEncode);
 downloadBtn.addEventListener('click', downloadOutput);
 
+// Version badge & Changelog modal
+const versionBadge = $('versionBadge');
+const changelogModal = $('changelogModal');
+const changelogSubtitle = $('changelogSubtitle');
+const changelogBody = $('changelogBody');
+const closeChangelogBtn = $('closeChangelogBtn');
+
+function initVersionUI() {
+  if (versionBadge) {
+    versionBadge.textContent = APP_VERSION;
+    versionBadge.title = `Cluster Video Forge ${APP_VERSION} (${APP_RELEASE_DATE}) — Click to view changelog`;
+  }
+  if (changelogSubtitle) {
+    changelogSubtitle.textContent = `Current build: ${APP_VERSION} · Released ${APP_RELEASE_DATE}`;
+  }
+  if (changelogBody) {
+    changelogBody.innerHTML = CHANGELOG.map((entry, idx) => `
+      <div class="changelog-entry${idx === 0 ? ' current' : ''}">
+        <div class="changelog-entry-head">
+          <div class="changelog-ver">
+            <span class="changelog-tag">${escapeHtml(entry.version)}</span>
+            <span>${escapeHtml(entry.title)}</span>
+          </div>
+          <span class="changelog-date">${escapeHtml(entry.date)}</span>
+        </div>
+        <ul class="changelog-list">
+          ${entry.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+  }
+  appendLog(`[app] Cluster Video Forge ${APP_VERSION} (${APP_RELEASE_DATE})`);
+}
+
+function openChangelog() {
+  if (changelogModal) changelogModal.classList.remove('hidden');
+}
+
+function closeChangelog() {
+  if (changelogModal) changelogModal.classList.add('hidden');
+}
+
+if (versionBadge) versionBadge.addEventListener('click', openChangelog);
+if (closeChangelogBtn) closeChangelogBtn.addEventListener('click', closeChangelog);
+if (changelogModal) {
+  changelogModal.addEventListener('click', (e) => {
+    if (e.target === changelogModal) closeChangelog();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && changelogModal && !changelogModal.classList.contains('hidden')) {
+    closeChangelog();
+  }
+});
+
 // Initialize defaults
+initVersionUI();
 applyPreset('cluster-safe');

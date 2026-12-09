@@ -15,7 +15,10 @@
         <span class="stripe thin"></span>
       </div>
       <div>
-        <h1>CLUSTER VIDEO FORGE</h1>
+        <div class="brand-title-row">
+          <h1>CLUSTER VIDEO FORGE</h1>
+          <button type="button" id="versionBadge" class="version-badge mono" title="Click to view version history &amp; changelog">v1.6.0</button>
+        </div>
         <p class="subtitle">Universal In-Browser H.264 Bitstream Encoder &amp; Validator · OEM Spec <code>1920×932 @ 60fps Main@L4.2</code></p>
       </div>
     </div>
@@ -401,6 +404,20 @@
       </details>
     </section>
   </main>
+
+  <!-- Changelog Modal -->
+  <div id="changelogModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="changelogTitle">Cluster Video Forge · Changelog</h2>
+          <p class="muted" id="changelogSubtitle">Current build: v1.6.0</p>
+        </div>
+        <button type="button" id="closeChangelogBtn" class="btn btn-ghost btn-sm" aria-label="Close changelog">✕ Close</button>
+      </div>
+      <div id="changelogBody" class="modal-body"></div>
+    </div>
+  </div>
 
   <script type="module" src="./js/app.js"></script>
 </body>
