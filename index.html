@@ -17,7 +17,7 @@
       <div>
         <div class="brand-title-row">
           <h1>CLUSTER VIDEO FORGE</h1>
-          <button type="button" id="versionBadge" class="version-badge mono" title="Click to view version history &amp; changelog">v1.6.0</button>
+          <button type="button" id="versionBadge" class="version-badge mono" title="Click to view version history &amp; changelog">v1.7.0</button>
         </div>
         <p class="subtitle">Universal In-Browser H.264 Bitstream Encoder &amp; Validator · OEM Spec <code>1920×932 @ 60fps Main@L4.2</code></p>
       </div>
@@ -61,7 +61,7 @@
         <div class="card-header">
           <div class="card-title">
             <span>Cluster Viewport Preview</span>
-            <span class="pill">1920 × 932 (2.06:1)</span>
+            <span class="pill" id="viewportResPill">1920 × 932 (2.06:1)</span>
           </div>
           <div class="preview-toggles">
             <div class="segmented sm hidden" id="previewSourceTabs">
@@ -154,10 +154,19 @@
           </div>
         </div>
 
+        <!-- Output Resolution Toggle -->
+        <div class="field-group">
+          <label class="field-label">Output Resolution</label>
+          <div class="segmented" id="resolutionTabs">
+            <button type="button" class="seg-btn active" data-width="1920" data-height="932">1920 × 932 · OEM File Spec (2.06:1)</button>
+            <button type="button" class="seg-btn" data-width="1920" data-height="720">1920 × 720 · TOPOLOGICAL Docs Spec (2.67:1)</button>
+          </div>
+        </div>
+
         <!-- Framing & Speed Mode Row -->
         <div class="two-col-fields">
           <div class="field-group">
-            <label class="field-label">1920×932 Framing</label>
+            <label class="field-label" id="framingFieldLabel">1920×932 Framing</label>
             <div class="segmented" id="fitModeTabs">
               <button type="button" class="seg-btn active" data-fit="cover">Crop to Fill</button>
               <button type="button" class="seg-btn" data-fit="contain">Fit + Black Bars</button>
@@ -411,7 +420,7 @@
       <div class="modal-header">
         <div>
           <h2 id="changelogTitle">Cluster Video Forge · Changelog</h2>
-          <p class="muted" id="changelogSubtitle">Current build: v1.6.0</p>
+          <p class="muted" id="changelogSubtitle">Current build: v1.7.0</p>
         </div>
         <button type="button" id="closeChangelogBtn" class="btn btn-ghost btn-sm" aria-label="Close changelog">✕ Close</button>
       </div>

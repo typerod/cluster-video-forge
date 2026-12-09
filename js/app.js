@@ -22,6 +22,8 @@ const state = {
 
   slot: 'boot.mp4',
   presetId: 'cluster-safe',
+  targetWidth: 1920,
+  targetHeight: 932,
   fitMode: 'cover',
   cropPanY: 0.5,          // 0 = top, 0.5 = center, 1 = bottom
   durationMode: 'keep',   // 'keep' | 'speed-mult' | 'speed-fit'
@@ -52,6 +54,8 @@ const loadedFileSub = $('loadedFileSub');
 const changeFileBtn = $('changeFileBtn');
 
 const previewVideo = $('previewVideo');
+const clusterViewport = $('clusterViewport');
+const viewportResPill = $('viewportResPill');
 const viewportPlaceholder = $('viewportPlaceholder');
 const previewStage = $('previewStage');
 const cropGuideToggle = $('cropGuideToggle');
@@ -70,6 +74,8 @@ const hudDur = $('hudDur');
 const slotTabs = $('slotTabs');
 const customNameInput = $('customNameInput');
 const presetGrid = $('presetGrid');
+const resolutionTabs = $('resolutionTabs');
+const framingFieldLabel = $('framingFieldLabel');
 const fitModeTabs = $('fitModeTabs');
 const cropPanRow = $('cropPanRow');
 const cropPanSlider = $('cropPanSlider');
@@ -236,6 +242,8 @@ function getCurrentEncodeOptions() {
   return {
     inputName: state.inputFile?.name || 'input.mp4',
     outputName: getOutputFilename(),
+    targetWidth: state.targetWidth,
+    targetHeight: state.targetHeight,
     fitMode: state.fitMode,
     cropPanY: state.cropPanY,
     durationMode: state.durationMode,
@@ -325,13 +333,20 @@ function syncUI() {
   if (multBtn) multBtn.textContent = `${state.speedMultiplier}× Speed`;
   speedMultBar.classList.toggle('hidden', state.durationMode !== 'speed-mult');
 
+  // Resolution & viewport aspect ratio
+  const resTag = `${state.targetWidth}×${state.targetHeight}`;
+  const arVal = (state.targetWidth / state.targetHeight).toFixed(2);
+  if (clusterViewport) clusterViewport.style.aspectRatio = `${state.targetWidth} / ${state.targetHeight}`;
+  if (viewportResPill) viewportResPill.textContent = `${state.targetWidth} × ${state.targetHeight} (${arVal}:1)`;
+  if (framingFieldLabel) framingFieldLabel.textContent = `${resTag} Framing`;
+
   // HUD
   const fitLabels = { cover: 'CROP TO FILL', contain: 'FIT + BLACK BARS', stretch: 'STRETCH' };
   const rawSpeed = getDesiredSpeedRatio();
   const speedHudTag = (state.previewSource === 'input' && previewSpeedToggle.checked && Math.abs(rawSpeed - 1) > 0.02)
     ? ` · ${rawSpeed > 16 ? '16× MAX' : `${rawSpeed.toFixed(rawSpeed % 1 === 0 ? 0 : 1)}×`} PREVIEW`
     : '';
-  hudRes.textContent = state.previewSource === 'output' ? 'OUTPUT · 1920×932' : '1920×932 PREVIEW';
+  hudRes.textContent = state.previewSource === 'output' ? `OUTPUT · ${resTag}` : `${resTag} PREVIEW`;
   hudMode.textContent = state.previewSource === 'output' ? 'CLUSTER READY' : `${fitLabels[state.fitMode]}${speedHudTag}`;
   applyPreviewPlaybackRate();
 
@@ -538,7 +553,10 @@ async function handleFileSelect(file) {
 
   // Instant MP4/H.264 bitstream audit
   const buffer = await file.arrayBuffer();
-  const audit = inspectMP4(new Uint8Array(buffer), file.name);
+  const audit = inspectMP4(new Uint8Array(buffer), file.name, {
+    expectedWidth: state.targetWidth,
+    expectedHeight: state.targetHeight,
+  });
   state.inputAudit = audit;
   state.inputFps = audit.video?.fps || 0;
   if (audit.video?.durationSec || audit.movieDurationSec) {
@@ -591,7 +609,9 @@ previewVideo.addEventListener('timeupdate', () => {
 });
 
 // LIVE FULL-FRAME CROP BOX GUIDE CANVAS
-const TARGET_AR = 1920 / 932;
+function getTargetAR() {
+  return state.targetWidth / state.targetHeight;
+}
 let cropGuideRaf = null;
 let cropDragState = null;
 
@@ -616,29 +636,30 @@ function renderCropGuideFrame() {
   ctx.clearRect(0, 0, cw, ch);
   ctx.drawImage(previewVideo, 0, 0, cw, ch);
 
+  const targetAR = getTargetAR();
   const srcAR = vw / vh;
   let boxX = 0, boxY = 0, boxW = cw, boxH = ch;
 
-  if (srcAR < TARGET_AR - 0.015) {
-    // Source is taller than 1920x932 (e.g. 4:3 or 16:9) -> vertical crop window!
+  if (srcAR < targetAR - 0.015) {
+    // Source is taller than target (e.g. 4:3 or 16:9) -> vertical crop window!
     boxW = cw;
-    boxH = Math.round(cw / TARGET_AR);
+    boxH = Math.round(cw / targetAR);
     const maxOffset = Math.max(0, ch - boxH);
     boxY = Math.round(maxOffset * state.cropPanY);
-    const scaledFullH = Math.round(1920 / srcAR);
-    const pxTop = Math.round((scaledFullH - 932) * state.cropPanY);
-    cropGuideHint.textContent = `Drag box ↑↓ · y=${pxTop}..${pxTop + 932} of ${scaledFullH}px`;
-  } else if (srcAR > TARGET_AR + 0.015) {
-    // Source is wider than 1920x932 -> centered horizontal crop
+    const scaledFullH = Math.round(state.targetWidth / srcAR);
+    const pxTop = Math.round((scaledFullH - state.targetHeight) * state.cropPanY);
+    cropGuideHint.textContent = `Drag box ↑↓ · y=${pxTop}..${pxTop + state.targetHeight} of ${scaledFullH}px`;
+  } else if (srcAR > targetAR + 0.015) {
+    // Source is wider than target -> centered horizontal crop
     boxH = ch;
-    boxW = Math.round(ch * TARGET_AR);
+    boxW = Math.round(ch * targetAR);
     boxX = Math.round((cw - boxW) / 2);
     cropGuideHint.textContent = 'Ultra-wide source — centered horizontally';
   } else {
-    cropGuideHint.textContent = 'Exact 1920×932 aspect — no crop needed';
+    cropGuideHint.textContent = `Exact ${state.targetWidth}×${state.targetHeight} aspect — no crop needed`;
   }
 
-  // Dim cropped-out regions outside the 1920x932 window
+  // Dim cropped-out regions outside the target window
   ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
   if (boxY > 0) ctx.fillRect(0, 0, cw, boxY);
   if (boxY + boxH < ch) ctx.fillRect(0, boxY + boxH, cw, ch - (boxY + boxH));
@@ -655,7 +676,7 @@ function renderCropGuideFrame() {
   ctx.moveTo(boxX + (boxW * 2) / 3, boxY); ctx.lineTo(boxX + (boxW * 2) / 3, boxY + boxH);
   ctx.stroke();
 
-  // Bright crimson border around exact 1920x932 crop box
+  // Bright crimson border around exact crop box
   ctx.strokeStyle = '#ff2b2b';
   ctx.lineWidth = 2;
   ctx.strokeRect(boxX + 1, boxY + 1, Math.max(0, boxW - 2), Math.max(0, boxH - 2));
@@ -665,7 +686,7 @@ function renderCropGuideFrame() {
   ctx.fillRect(boxX + 4, boxY + 4, 72, 15);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText('1920×932', boxX + 9, boxY + 14.5);
+  ctx.fillText(`${state.targetWidth}×${state.targetHeight}`, boxX + 9, boxY + 14.5);
 }
 
 function startCropGuideLoop() {
@@ -691,14 +712,15 @@ previewVideo.addEventListener('loadeddata', () => {
   renderCropGuideFrame();
 });
 
-// Direct pointer drag on Crop Guide canvas to pan the 1920x932 box up/down
+// Direct pointer drag on Crop Guide canvas to pan the crop box up/down
 cropGuideWrap.addEventListener('pointerdown', (e) => {
   const vw = previewVideo.videoWidth || state.inputWidth;
   const vh = previewVideo.videoHeight || state.inputHeight;
-  if (!vw || !vh || (vw / vh) >= TARGET_AR - 0.015) return;
+  const targetAR = getTargetAR();
+  if (!vw || !vh || (vw / vh) >= targetAR - 0.015) return;
   cropGuideWrap.setPointerCapture(e.pointerId);
   const rect = cropGuideCanvas.getBoundingClientRect();
-  const boxHFrac = (vw / vh) / TARGET_AR;
+  const boxHFrac = (vw / vh) / targetAR;
   const travelPx = Math.max(1, rect.height * (1 - boxHFrac));
   cropDragState = { startY: e.clientY, startPan: state.cropPanY, travelPx };
 });
@@ -904,7 +926,10 @@ async function runEncode() {
     if (state.outputUrl) URL.revokeObjectURL(state.outputUrl);
     state.outputUrl = URL.createObjectURL(new Blob([outBytes], { type: 'video/mp4' }));
 
-    state.outputAudit = inspectMP4(outBytes, getOutputFilename());
+    state.outputAudit = inspectMP4(outBytes, getOutputFilename(), {
+      expectedWidth: state.targetWidth,
+      expectedHeight: state.targetHeight,
+    });
     outputAuditTab.disabled = false;
     setAuditView('output');
 
@@ -1149,6 +1174,17 @@ copyCliBtn.addEventListener('click', async () => {
     setTimeout(() => { copyCliBtn.textContent = 'Copy CLI'; }, 1500);
   } catch (_) {}
 });
+
+if (resolutionTabs) {
+  resolutionTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-width]');
+    if (!btn) return;
+    state.targetWidth = Number(btn.dataset.width) || 1920;
+    state.targetHeight = Number(btn.dataset.height) || 932;
+    resolutionTabs.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    syncUI();
+  });
+}
 
 encodeBtn.addEventListener('click', runEncode);
 cancelBtn.addEventListener('click', cancelEncode);
