@@ -17,7 +17,7 @@
       <div>
         <div class="brand-title-row">
           <h1>CLUSTER VIDEO FORGE</h1>
-          <button type="button" id="versionBadge" class="version-badge mono" title="Click to view version history &amp; changelog">v1.6.0</button>
+          <button type="button" id="versionBadge" class="version-badge mono" title="Click to view version history &amp; changelog">v1.7.0</button>
         </div>
         <p class="subtitle">Universal In-Browser H.264 Bitstream Encoder &amp; Validator · OEM Spec <code>1920×932 @ 60fps Main@L4.2</code></p>
       </div>
@@ -121,37 +121,10 @@
           </div>
         </div>
 
-        <!-- Preset Cards -->
-        <div class="field-group">
-          <label class="field-label">Bitrate &amp; VPU Safety Preset <span class="muted">(All presets lock Main@L4.2 · yuv420p · 0 B-frames · refs=2 · weightp=0 · no audio · faststart)</span></label>
-          <div class="preset-grid" id="presetGrid">
-            <button type="button" class="preset-card active" data-preset="cluster-safe">
-              <div class="preset-top">
-                <span class="preset-name">Cluster Safe</span>
-                <span class="badge badge-pass">Recommended</span>
-              </div>
-              <div class="preset-specs">60fps · 2.8M avg · 3M buf</div>
-              <div class="preset-desc">OEM Main@L4.2 + tight VBV buffer keeps keyframes under ~35 KB to prevent glitches.</div>
-            </button>
-
-            <button type="button" class="preset-card" data-preset="oem-exact">
-              <div class="preset-top">
-                <span class="preset-name">OEM Carbon Copy</span>
-                <span class="badge badge-neutral">Exact Spec</span>
-              </div>
-              <div class="preset-specs">60fps · 2.8M avg · 15M max</div>
-              <div class="preset-desc">Matches original Honda boot.mp4 / shutdown.mp4 HRD ceiling verbatim.</div>
-            </button>
-
-            <button type="button" class="preset-card" data-preset="ultra-safe">
-              <div class="preset-top">
-                <span class="preset-name">Anti-Choppy (30fps)</span>
-                <span class="badge badge-warn">Smooth Fix</span>
-              </div>
-              <div class="preset-specs">30fps · 2.0M avg · 2M buf</div>
-              <div class="preset-desc">Halves cluster decode load for full-screen glowing/particle intros that stutter at 60fps.</div>
-            </button>
-          </div>
+        <!-- Locked OEM Bitstream Spec Bar -->
+        <div class="oem-lock-banner">
+          <span class="badge badge-pass">OEM Locked</span>
+          <span class="oem-lock-text mono">1920×932 · 60fps · H.264 Main@L4.2 · 2.8M avg / 6M max · yuv420p · 0 B-frames · No Audio</span>
         </div>
 
         <!-- Framing & Speed Mode Row -->
@@ -185,6 +158,10 @@
                 <button type="button" class="seg-btn" data-speed="4">4×</button>
                 <button type="button" class="seg-btn" data-speed="5">5×</button>
               </div>
+            </div>
+            <div id="fitTargetBar" class="pan-row hidden">
+              <span class="pan-label">Fit Output Length (sec):</span>
+              <input type="number" id="fitTargetDur" class="input-sm fit-dur-input mono" min="1" max="15" step="0.5" value="3.0" />
             </div>
           </div>
         </div>
@@ -244,55 +221,12 @@
           </div>
         </div>
 
-        <!-- Advanced Collapsible -->
+        <!-- Collapsible FFmpeg CLI Preview -->
         <details class="advanced-details">
-          <summary>Advanced Bitstream Overrides &amp; CLI Command</summary>
-          <div class="advanced-grid">
-            <label class="adv-field">
-              <span>Frame Rate</span>
-              <select id="advFps">
-                <option value="60" selected>60 fps (OEM Exact)</option>
-                <option value="30">30 fps (Smooth / Half Load)</option>
-                <option value="24">24 fps (Native Film / Lowest Load)</option>
-              </select>
-            </label>
-            <label class="adv-field">
-              <span>Target Bitrate (kbps)</span>
-              <input type="number" id="advTargetKbps" min="500" max="12000" step="100" value="2800" />
-            </label>
-            <label class="adv-field">
-              <span>VBV Maxrate (kbps)</span>
-              <input type="number" id="advMaxKbps" min="1000" max="15000" step="200" value="6000" />
-            </label>
-            <label class="adv-field">
-              <span>VBV Bufsize (kbits)</span>
-              <input type="number" id="advBufKbits" min="1000" max="22496" step="200" value="6000" />
-            </label>
-            <label class="adv-field">
-              <span>Keyframe GOP (frames)</span>
-              <select id="advGop">
-                <option value="60" selected>60 (1.0s @ 60fps — OEM)</option>
-                <option value="30">30 (1.0s @ 30fps / 0.5s @ 60fps)</option>
-                <option value="24">24 (1.0s @ 24fps)</option>
-                <option value="15">15 (Max Resilience)</option>
-              </select>
-            </label>
-            <label class="adv-field">
-              <span>Target Duration (sec)</span>
-              <input type="number" id="advTargetDur" min="1" max="15" step="0.5" value="3.0" />
-            </label>
-            <label class="adv-field">
-              <span>x264 Speed</span>
-              <select id="advSpeed">
-                <option value="veryfast" selected>veryfast (Fastest in Browser)</option>
-                <option value="fast">fast (Balanced)</option>
-                <option value="medium">medium (Best Compression)</option>
-              </select>
-            </label>
-          </div>
-          <div class="cli-box">
+          <summary>Equivalent Desktop FFmpeg Command</summary>
+          <div class="cli-box" style="margin-top:10px">
             <div class="cli-header">
-              <span>Equivalent Desktop FFmpeg Command</span>
+              <span>OEM-Locked Command</span>
               <button type="button" id="copyCliBtn" class="btn btn-ghost btn-xs">Copy CLI</button>
             </div>
             <pre id="cliPreview"></pre>
@@ -411,7 +345,7 @@
       <div class="modal-header">
         <div>
           <h2 id="changelogTitle">Cluster Video Forge · Changelog</h2>
-          <p class="muted" id="changelogSubtitle">Current build: v1.6.0</p>
+          <p class="muted" id="changelogSubtitle">Current build: v1.7.0</p>
         </div>
         <button type="button" id="closeChangelogBtn" class="btn btn-ghost btn-sm" aria-label="Close changelog">✕ Close</button>
       </div>

@@ -1,5 +1,5 @@
 import { inspectMP4 } from './mp4-inspector.js';
-import { ClusterEncoderEngine, PRESETS, formatCLICommand } from './ffmpeg-engine.js';
+import { ClusterEncoderEngine, OEM_SPEC, formatCLICommand } from './ffmpeg-engine.js';
 import { APP_VERSION, APP_RELEASE_DATE, CHANGELOG } from './version.js';
 
 const encoder = new ClusterEncoderEngine();
@@ -21,7 +21,6 @@ const state = {
   auditView: 'input',     // 'input' | 'output'
 
   slot: 'boot.mp4',
-  presetId: 'cluster-safe',
   fitMode: 'cover',
   cropPanY: 0.5,          // 0 = top, 0.5 = center, 1 = bottom
   durationMode: 'keep',   // 'keep' | 'speed-mult' | 'speed-fit'
@@ -29,12 +28,12 @@ const state = {
   clipEnd: 3.0,
   targetDuration: 3.0,
   speedMultiplier: 3.0,
-  fps: 60,
-  targetKbps: 2800,
-  maxKbps: 6000,
-  bufKbits: 6000,
-  gop: 60,
-  x264Preset: 'veryfast',
+  fps: OEM_SPEC.fps,
+  targetKbps: OEM_SPEC.targetKbps,
+  maxKbps: OEM_SPEC.maxKbps,
+  bufKbits: OEM_SPEC.bufKbits,
+  gop: OEM_SPEC.gop,
+  x264Preset: OEM_SPEC.x264Preset,
 
   isEncoding: false,
   cancelRequested: false,
@@ -69,7 +68,6 @@ const hudDur = $('hudDur');
 
 const slotTabs = $('slotTabs');
 const customNameInput = $('customNameInput');
-const presetGrid = $('presetGrid');
 const fitModeTabs = $('fitModeTabs');
 const cropPanRow = $('cropPanRow');
 const cropPanSlider = $('cropPanSlider');
@@ -78,6 +76,8 @@ const cropPanVal = $('cropPanVal');
 const durationModeTabs = $('durationModeTabs');
 const speedMultBar = $('speedMultBar');
 const speedMultPills = $('speedMultPills');
+const fitTargetBar = $('fitTargetBar');
+const fitTargetDur = $('fitTargetDur');
 
 const clipRangeSummary = $('clipRangeSummary');
 const clipQuickBtns = $('clipQuickBtns');
@@ -93,13 +93,6 @@ const loopSectionToggle = $('loopSectionToggle');
 const previewSpeedToggle = $('previewSpeedToggle');
 const clipSweetSpotNote = $('clipSweetSpotNote');
 
-const advFps = $('advFps');
-const advTargetKbps = $('advTargetKbps');
-const advMaxKbps = $('advMaxKbps');
-const advBufKbits = $('advBufKbits');
-const advGop = $('advGop');
-const advTargetDur = $('advTargetDur');
-const advSpeed = $('advSpeed');
 const cliPreview = $('cliPreview');
 const copyCliBtn = $('copyCliBtn');
 
@@ -320,10 +313,13 @@ function syncUI() {
   previewStage.classList.toggle('with-guide', showGuide);
   if (showGuide) renderCropGuideFrame();
 
-  // Speed multiplier bar & dynamic button text
+  // Speed multiplier & Fit target bars + dynamic button text
   const multBtn = durationModeTabs.querySelector('[data-dur="speed-mult"]');
   if (multBtn) multBtn.textContent = `${state.speedMultiplier}× Speed`;
+  const fitBtn = durationModeTabs.querySelector('[data-dur="speed-fit"]');
+  if (fitBtn) fitBtn.textContent = `Fit → ${state.targetDuration % 1 === 0 ? state.targetDuration.toFixed(0) : state.targetDuration.toFixed(1)}s`;
   speedMultBar.classList.toggle('hidden', state.durationMode !== 'speed-mult');
+  if (fitTargetBar) fitTargetBar.classList.toggle('hidden', state.durationMode !== 'speed-fit');
 
   // HUD
   const fitLabels = { cover: 'CROP TO FILL', contain: 'FIT + BLACK BARS', stretch: 'STRETCH' };
@@ -397,30 +393,6 @@ function syncUI() {
   estEtaTile.className = `est-tile ${eta.mid > 60 ? 'warn' : ''}`;
 
   cliPreview.textContent = formatCLICommand(getCurrentEncodeOptions());
-}
-
-function applyPreset(presetId) {
-  const p = PRESETS[presetId];
-  if (!p) return;
-  state.presetId = presetId;
-  state.fps = p.fps;
-  state.targetKbps = p.targetKbps;
-  state.maxKbps = p.maxKbps;
-  state.bufKbits = p.bufKbits;
-  state.gop = p.gop;
-  state.x264Preset = p.x264Preset;
-
-  advFps.value = String(p.fps);
-  advTargetKbps.value = String(p.targetKbps);
-  advMaxKbps.value = String(p.maxKbps);
-  advBufKbits.value = String(p.bufKbits);
-  advGop.value = String(p.gop);
-  advSpeed.value = p.x264Preset;
-
-  presetGrid.querySelectorAll('.preset-card').forEach(card => {
-    card.classList.toggle('active', card.dataset.preset === presetId);
-  });
-  syncUI();
 }
 
 function renderAudit(report, isOutput = false) {
@@ -1021,12 +993,6 @@ slotTabs.addEventListener('click', (e) => {
 });
 customNameInput.addEventListener('input', syncUI);
 
-presetGrid.addEventListener('click', (e) => {
-  const card = e.target.closest('.preset-card');
-  if (!card) return;
-  applyPreset(card.dataset.preset);
-});
-
 fitModeTabs.addEventListener('click', (e) => {
   const btn = e.target.closest('.seg-btn');
   if (!btn) return;
@@ -1127,20 +1093,12 @@ playSectionBtn.addEventListener('click', () => {
   previewVideo.play().catch(() => {});
 });
 
-// Advanced overrides
-advFps.addEventListener('change', () => {
-  state.fps = Number(advFps.value);
-  // Keep GOP matched to ~1.0s cadence when switching FPS
-  state.gop = state.fps;
-  advGop.value = String(state.gop);
-  syncUI();
-});
-advTargetKbps.addEventListener('input', () => { state.targetKbps = Math.max(500, Number(advTargetKbps.value) || 2800); syncUI(); });
-advMaxKbps.addEventListener('input', () => { state.maxKbps = Math.max(1000, Number(advMaxKbps.value) || 6000); syncUI(); });
-advBufKbits.addEventListener('input', () => { state.bufKbits = Math.max(1000, Number(advBufKbits.value) || 6000); syncUI(); });
-advGop.addEventListener('change', () => { state.gop = Number(advGop.value); syncUI(); });
-advTargetDur.addEventListener('input', () => { state.targetDuration = Math.max(0.5, Number(advTargetDur.value) || 3.0); syncUI(); });
-advSpeed.addEventListener('change', () => { state.x264Preset = advSpeed.value; syncUI(); });
+if (fitTargetDur) {
+  fitTargetDur.addEventListener('input', () => {
+    state.targetDuration = Math.max(0.5, Math.min(15, Number(fitTargetDur.value) || 3.0));
+    syncUI();
+  });
+}
 
 copyCliBtn.addEventListener('click', async () => {
   try {
@@ -1211,4 +1169,4 @@ document.addEventListener('keydown', (e) => {
 
 // Initialize defaults
 initVersionUI();
-applyPreset('cluster-safe');
+syncUI();

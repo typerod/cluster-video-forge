@@ -17,40 +17,13 @@ const CDN_SOURCES = [
   },
 ];
 
-export const PRESETS = {
-  'cluster-safe': {
-    id: 'cluster-safe',
-    name: 'Cluster Safe (Recommended)',
-    tagline: 'OEM Main@L4.2 bitstream with tight VBV buffer (keeps keyframes ~25–35 KB) to prevent green corruption & stutter.',
-    fps: 60,
-    targetKbps: 2800,
-    maxKbps: 5000,
-    bufKbits: 3000,
-    gop: 60,
-    x264Preset: 'veryfast',
-  },
-  'oem-exact': {
-    id: 'oem-exact',
-    name: 'OEM Exact Carbon Copy',
-    tagline: 'Matches original Honda boot.mp4 / shutdown.mp4 HRD ceiling (15 Mbps maxrate, 22,496 kb buffer) byte-for-byte.',
-    fps: 60,
-    targetKbps: 2800,
-    maxKbps: 15000,
-    bufKbits: 22496,
-    gop: 60,
-    x264Preset: 'fast',
-  },
-  'ultra-safe': {
-    id: 'ultra-safe',
-    name: 'Smooth / Anti-Choppy (30fps)',
-    tagline: '30 fps + tight 2M buffer — halves cluster decode load for full-screen glowing/particle animations so playback stays real-time.',
-    fps: 30,
-    targetKbps: 2000,
-    maxKbps: 3500,
-    bufKbits: 2000,
-    gop: 30,
-    x264Preset: 'veryfast',
-  },
+export const OEM_SPEC = {
+  fps: 60,
+  targetKbps: 2800,
+  maxKbps: 6000,
+  bufKbits: 6000,
+  gop: 60,
+  x264Preset: 'veryfast',
 };
 
 async function fetchAsBlobURL(url, mimeType, onDownloadProgress) {
@@ -188,8 +161,6 @@ export function buildFFmpegArgs(options) {
 function buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, outputName }) {
   const x264Params = [
     'nal-hrd=vbr',
-    'force-cfr=1',
-    'pic-struct=1',
     'aud=1',
     'repeat-headers=1',
     'weightp=0',

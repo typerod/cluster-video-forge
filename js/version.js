@@ -1,7 +1,18 @@
-export const APP_VERSION = 'v1.6.0';
-export const APP_RELEASE_DATE = '2026-12-08';
+export const APP_VERSION = 'v1.7.0';
+export const APP_RELEASE_DATE = '2026-12-09';
 
 export const CHANGELOG = [
+  {
+    version: 'v1.7.0',
+    date: '2026-12-09',
+    title: 'Streamlined OEM-Locked UI & Restored Proven Bitstream Timing',
+    items: [
+      'Removed preset cards (Cluster Safe / OEM Carbon Copy / Anti-Choppy) and Advanced bitstream overrides so end users cannot misconfigure cluster specs.',
+      'Locked all encodes to the proven OEM-matched profile: 1920×932 · 60fps · H.264 Main@L4.2 · 2.8M avg / 6M max · 6M buf · GOP 60 · yuv420p · 0 B-frames · No Audio.',
+      'Removed force-cfr=1 / pic-struct=1 flags introduced in v1.4.0 to restore the proven v1.0–v1.3 playback timing (7–9s cluster runs).',
+      'Kept only creative framing & timing controls: Crop/Pan, Playback Speed (1× / 1.5×–5× / Fit → Xs), and Clip Section (Start/End & quick lengths).',
+    ],
+  },
   {
     version: 'v1.6.0',
     date: '2026-12-08',
