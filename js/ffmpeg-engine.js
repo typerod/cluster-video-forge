@@ -89,8 +89,6 @@ export function buildFFmpegArgs(options) {
   const {
     inputName = 'input.mp4',
     outputName = 'output.mp4',
-    targetWidth = 1920,
-    targetHeight = 932,
     fitMode = 'cover',         // 'cover' | 'contain' | 'stretch'
     cropPanY = 0.5,            // 0 = top, 0.5 = center, 1 = bottom
     durationMode = 'keep',     // 'keep' | 'speed-mult' | 'speed-fit'
@@ -141,16 +139,14 @@ export function buildFFmpegArgs(options) {
     filters.push(`fps=${fps}`);
   }
 
-  // 2. Framing & target resolution scaling with TV/limited color range conversion + adjustable crop pan
-  const w = Math.max(16, Math.round(Number(targetWidth) || 1920));
-  const h = Math.max(16, Math.round(Number(targetHeight) || 932));
+  // 2. Framing & 1920x932 scaling with TV/limited color range conversion + adjustable crop pan
   const panY = Math.max(0, Math.min(1, Number(cropPanY ?? 0.5))).toFixed(3);
   if (fitMode === 'cover') {
-    filters.push(`scale=${w}:${h}:force_original_aspect_ratio=increase:flags=bilinear:out_range=tv,crop=${w}:${h}:(iw-${w})/2:(ih-${h})*${panY}`);
+    filters.push(`scale=1920:932:force_original_aspect_ratio=increase:flags=bilinear:out_range=tv,crop=1920:932:(iw-1920)/2:(ih-932)*${panY}`);
   } else if (fitMode === 'contain') {
-    filters.push(`scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=bilinear:out_range=tv,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2:black`);
+    filters.push('scale=1920:932:force_original_aspect_ratio=decrease:flags=bilinear:out_range=tv,pad=1920:932:(ow-iw)/2:(oh-ih)/2:black');
   } else {
-    filters.push(`scale=${w}:${h}:flags=bilinear:out_range=tv`);
+    filters.push('scale=1920:932:flags=bilinear:out_range=tv');
   }
 
   // 3. Exact CFR (when not already applied before scale), Square SAR, 8-bit YUV 4:2:0
@@ -233,7 +229,9 @@ function buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, o
   ];
 }
 
-function drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY, dstW = 1920, dstH = 932) {
+function drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY) {
+  const dstW = 1920;
+  const dstH = 932;
   const srcAR = vw / vh;
   const dstAR = dstW / dstH;
   ctx.fillStyle = '#000000';
@@ -449,11 +447,9 @@ export class ClusterEncoderEngine {
     const totalFrames = Math.max(1, Math.round(outDur * fps));
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    const dstW = Math.max(16, Math.round(Number(options.targetWidth) || 1920));
-    const dstH = Math.max(16, Math.round(Number(options.targetHeight) || 932));
     const canvas = document.createElement('canvas');
-    canvas.width = dstW;
-    canvas.height = dstH;
+    canvas.width = 1920;
+    canvas.height = 932;
     const ctx = canvas.getContext('2d', { alpha: false });
 
     const dir = 'hwframes';
@@ -475,7 +471,7 @@ export class ClusterEncoderEngine {
         // Reuse captured JPEG when target timestamp is within ~3ms of previous capture (fast when upsampling 30fps -> 60fps!)
         if (!lastJpeg || Math.abs(targetT - lastSrcTimestamp) >= 0.003) {
           await seekVideoTo(video, targetT);
-          drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY, dstW, dstH);
+          drawFramedVideoToCanvas(ctx, video, vw, vh, fitMode, cropPanY);
           lastJpeg = await canvasToJpegBytes(canvas, 0.94);
           lastSrcTimestamp = targetT;
         }
@@ -489,7 +485,7 @@ export class ClusterEncoderEngine {
         '-framerate', String(fps),
         '-i', `${dir}/f_%05d.jpg`,
         '-an',
-        '-vf', `scale=${dstW}:${dstH}:out_range=tv,setsar=1,format=yuv420p`,
+        '-vf', 'scale=1920:932:out_range=tv,setsar=1,format=yuv420p',
         '-frames:v', String(totalFrames),
         ...buildX264OutputArgs({ targetKbps, maxKbps, bufKbits, gop, x264Preset, outputName: outFile }),
       ];

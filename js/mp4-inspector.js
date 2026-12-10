@@ -294,7 +294,7 @@ function findBoxes(bytes, view, start, end, targetType, results = []) {
   return results;
 }
 
-export function inspectMP4(buffer, fileName = 'video.mp4', opts = {}) {
+export function inspectMP4(buffer, fileName = 'video.mp4') {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const topBoxes = iterBoxes(bytes, view, 0, bytes.length);
@@ -590,11 +590,11 @@ export function inspectMP4(buffer, fileName = 'video.mp4', opts = {}) {
     report.video = v;
   }
 
-  evaluateCompliance(report, opts);
+  evaluateCompliance(report);
   return report;
 }
 
-function evaluateCompliance(report, opts = {}) {
+function evaluateCompliance(report) {
   const checks = [];
   const v = report.video;
 
@@ -613,20 +613,16 @@ function evaluateCompliance(report, opts = {}) {
   }
 
   // 1. Resolution
-  const expW = Number(opts.expectedWidth) || 1920;
-  const expH = Number(opts.expectedHeight) || 932;
   const w = v.sps?.displayWidth ?? v.width;
   const h = v.sps?.displayHeight ?? v.height;
-  const resOk = w === expW && h === expH;
+  const resOk = w === 1920 && h === 932;
   checks.push({
     id: 'resolution',
     label: 'Resolution',
     actual: `${w} × ${h}`,
-    expected: `${expW} × ${expH}`,
+    expected: '1920 × 932',
     status: resOk ? 'pass' : 'fail',
-    detail: resOk
-      ? `Exact ${expW}×${expH} cluster display dimensions.`
-      : `Selected target expects ${expW}×${expH}.`,
+    detail: resOk ? 'Exact cluster display dimensions.' : 'Cluster expects 1920×932 (non-mod-16 height with 12px bottom crop).',
   });
 
   // 2. Codec & Profile/Level

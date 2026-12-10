@@ -1,16 +1,7 @@
-export const APP_VERSION = 'v1.7.0';
+export const APP_VERSION = 'v1.6.0';
 export const APP_RELEASE_DATE = '2026-12-08';
 
 export const CHANGELOG = [
-  {
-    version: 'v1.7.0',
-    date: '2026-12-08',
-    title: 'Output Resolution Switch (1920×932 OEM & 1920×720 TOPOLOGICAL)',
-    items: [
-      'Added Output Resolution selector switching between 1920×932 (OEM cluster file spec, 2.06:1) and 1920×720 (TOPOLOGICAL docs spec, 2.67:1).',
-      'Dynamically updates Cluster Viewport aspect ratio, Full Frame Crop Window, FFmpeg/AV1 encoder pipeline, and H.264 inspector validation.',
-    ],
-  },
   {
     version: 'v1.6.0',
     date: '2026-12-08',

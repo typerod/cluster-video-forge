@@ -2,11 +2,6 @@
 
 All notable changes to **Cluster Video Forge** are documented in this file.
 
-## [v1.7.0] — 2026-12-08
-### Added
-- **Output Resolution** switch between **`1920 × 932` (OEM File Spec, 2.06:1)** and **`1920 × 720` (TOPOLOGICAL Docs Spec, 2.67:1)**.
-- Dynamically updates the Cluster Viewport aspect ratio, draggable Full Frame Crop Window, FFmpeg.wasm & AV1 hardware decoder bridge scaling/cropping, and MP4/H.264 Inspector resolution check.
-
 ## [v1.6.0] — 2026-12-08
 ### Added
 - Visible version badge (`v1.6.0`) in the top navigation bar so you can always verify which build is loaded locally or on GitHub Pages.
